@@ -6,6 +6,9 @@ import com.fittrack.backend.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -128,6 +131,61 @@ public class WorkoutService {
                 .weight(log.getWeight())
                 .totalVolume(log.getTotalVolume())
                 .workoutDate(log.getWorkoutDate())
+                .build();
+    }
+    public MuscleProgressResponse getMuscleProgressHistory(String userEmail, String muscleGroup) {
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new RuntimeException("Kullanici bulunamadi!"));
+
+        // Grafigin soldan saga (eskiden yeniye) cizilmesi icin tarihe gore artan sirala
+        List<WorkoutLog> filteredLogs = logRepository.findByUserIdOrderByWorkoutDateDesc(user.getId())
+                .stream()
+                .filter(log -> muscleGroup == null || muscleGroup.equalsIgnoreCase("ALL")
+                        || log.getExercise().getMuscleGroup().equalsIgnoreCase(muscleGroup))
+                .sorted(Comparator.comparing(WorkoutLog::getWorkoutDate))
+                .toList();
+
+        List<MuscleProgressPointDto> points = new ArrayList<>();
+        double previousVolume = 0.0;
+        double peakVolume = 0.0;
+
+        for (int i = 0; i < filteredLogs.size(); i++) {
+            WorkoutLog log = filteredLogs.get(i);
+            double vol = log.getTotalVolume() != null ? log.getTotalVolume() : 0.0;
+            double weight = log.getWeight() != null ? log.getWeight() : 0.0;
+
+            if (vol > peakVolume) {
+                peakVolume = vol;
+            }
+
+            double changePct = 0.0;
+            if (i > 0 && previousVolume > 0) {
+                changePct = Math.round(((vol - previousVolume) / previousVolume) * 10000.0) / 100.0;
+            }
+
+            points.add(MuscleProgressPointDto.builder()
+                    .date(log.getWorkoutDate() != null ? log.getWorkoutDate().toLocalDate() : LocalDate.now())
+                    .exerciseName(log.getExercise().getName())
+                    .totalVolumeKg(vol)
+                    .maxWeightKg(weight)
+                    .changePercentage(changePct)
+                    .build());
+
+            previousVolume = vol;
+        }
+
+        double currentVol = points.isEmpty() ? 0.0 : points.get(points.size() - 1).getTotalVolumeKg();
+        double firstVol = points.isEmpty() ? 0.0 : points.get(0).getTotalVolumeKg();
+        double overallTrend = (points.size() > 1 && firstVol > 0)
+                ? Math.round(((currentVol - firstVol) / firstVol) * 10000.0) / 100.0
+                : 0.0;
+
+        return MuscleProgressResponse.builder()
+                .muscleGroup(muscleGroup == null ? "ALL" : muscleGroup)
+                .currentVolumeKg(currentVol)
+                .allTimePeakVolumeKg(peakVolume)
+                .overallTrendPercentage(overallTrend)
+                .historyPoints(points)
                 .build();
     }
 }

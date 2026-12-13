@@ -78,4 +78,10 @@ public class WorkoutController {
         workoutService.deleteRoutine(authentication.getName(), id);
         return ResponseEntity.ok("Antrenman rutini basariyla silindi.");
     }
+    @GetMapping("/progress")
+    public ResponseEntity<MuscleProgressResponse> getMuscleProgress(
+            Authentication authentication,
+            @RequestParam(defaultValue = "ALL") String muscleGroup) {
+        return ResponseEntity.ok(workoutService.getMuscleProgressHistory(authentication.getName(), muscleGroup));
+    }
 }
