@@ -15,4 +15,8 @@ public class RankLevelResponse {
     private int levelsToNextRank;
     private Map<String, Integer> muscleGroupLevels;
     private Map<String, Double> muscleGroupRecentAvgVolume;
+    // Yeni Simetri ve Kas Dengesi Alanlari
+    private int symmetryPercentage;
+    private String physiqueTitle;
+    private String weakestMuscleGroup;
 }

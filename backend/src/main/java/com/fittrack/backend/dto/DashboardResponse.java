@@ -26,4 +26,8 @@ public class DashboardResponse {
     private double dailyAverageProteinGrams;
     private double dailyAverageCarbsGrams;
     private double dailyAverageFatGrams;
+    // Combo Streak (Istikrar Serisi) Alanlari
+    private int currentStreakDays;
+    private double streakMultiplier;
+    private String streakStatusBanner;
 }

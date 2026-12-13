@@ -16,4 +16,9 @@ public class WorkoutLogResponse {
     private Double weight;
     private Double totalVolume;
     private LocalDateTime workoutDate;
+    // Yeni PR (Personal Record) Alanlari
+    private boolean isNewWeightPR;
+    private boolean isNewVolumePR;
+    private Double previousMaxWeight;
+    private String prBannerMessage;
 }

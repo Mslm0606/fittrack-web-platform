@@ -67,7 +67,7 @@ public class WorkoutService {
         return routineRepository.findByUserId(user.getId());
     }
 
-    // --- ANTRENMAN LOG (TONAJ HESAPLAMA) ISLEMLERI ---
+    // --- ANTRENMAN LOG (TONAJ HESAPLAMA + PR ALGILAMA) ISLEMLERI ---
     public WorkoutLogResponse logWorkout(String userEmail, WorkoutLogRequest request) {
         User user = getUserByEmail(userEmail);
 
@@ -83,6 +83,23 @@ public class WorkoutService {
             }
         }
 
+        // 1. Yeni kayit eklenmeden once bu egzersizdeki eski en iyi agirlik ve tonaji bul
+        List<WorkoutLog> previousLogs = logRepository.findByUserIdOrderByWorkoutDateDesc(user.getId())
+                .stream()
+                .filter(l -> l.getExercise().getId().equals(exercise.getId()))
+                .toList();
+
+        double prevMaxWeight = previousLogs.stream()
+                .mapToDouble(l -> l.getWeight() != null ? l.getWeight() : 0.0)
+                .max()
+                .orElse(0.0);
+
+        double prevMaxVolume = previousLogs.stream()
+                .mapToDouble(l -> l.getTotalVolume() != null ? l.getTotalVolume() : 0.0)
+                .max()
+                .orElse(0.0);
+
+        // 2. Yeni kaydi olustur ve kaydet
         WorkoutLog log = WorkoutLog.builder()
                 .user(user)
                 .routine(routine)
@@ -93,7 +110,30 @@ public class WorkoutService {
                 .build();
 
         WorkoutLog savedLog = logRepository.save(log);
-        return mapToResponse(savedLog);
+
+        // 3. Kaydedilen degerleri eski rekorlarla kiyasla
+        double currentVolume = savedLog.getTotalVolume() != null
+                ? savedLog.getTotalVolume()
+                : (request.getSets() * request.getReps() * request.getWeight());
+
+        boolean isWeightPR = !previousLogs.isEmpty() && request.getWeight() > prevMaxWeight;
+        boolean isVolumePR = !previousLogs.isEmpty() && currentVolume > prevMaxVolume;
+
+        String prMsg = null;
+        if (isWeightPR && isVolumePR) {
+            prMsg = "DOUBLE PR! Yeni Agirlik (" + request.getWeight() + " kg) ve Tonaj (" + currentVolume + " kg) Rekoru!";
+        } else if (isWeightPR) {
+            prMsg = "NEW WEIGHT PR! Eski rekor: " + prevMaxWeight + " kg -> Yeni: " + request.getWeight() + " kg";
+        } else if (isVolumePR) {
+            prMsg = "NEW VOLUME PR! Eski tonaj: " + prevMaxVolume + " kg -> Yeni: " + currentVolume + " kg";
+        }
+
+        WorkoutLogResponse response = mapToResponse(savedLog);
+        response.setNewWeightPR(isWeightPR);
+        response.setNewVolumePR(isVolumePR);
+        response.setPreviousMaxWeight(prevMaxWeight);
+        response.setPrBannerMessage(prMsg);
+        return response;
     }
 
     public List<WorkoutLogResponse> getUserWorkoutLogs(String userEmail) {
@@ -188,4 +228,5 @@ public class WorkoutService {
                 .historyPoints(points)
                 .build();
     }
+
 }

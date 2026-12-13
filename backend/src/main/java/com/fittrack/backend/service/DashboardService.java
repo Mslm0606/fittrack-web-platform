@@ -12,12 +12,15 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Kullanicinin antrenman hacmi, kas grubu dagilimi ve gunluk ortalama makro/kalori analizlerini hesaplar.
+ * Kullanicinin antrenman hacmi, kas grubu dagilimi, gunluk ortalama makro/kalori analizlerini
+ * ve aktif istikrar serisini (Combo Streak) hesaplar.
  */
 @Service
 @RequiredArgsConstructor
@@ -79,6 +82,15 @@ public class DashboardService {
             avgFat = roundToTwoDecimals(totalFat / distinctDays);
         }
 
+        // 3. Combo Streak (Istikrar Serisi) Hesabi
+        int streakDays = calculateActiveStreakDays(workoutLogs, nutritionLogs);
+        double multiplier = streakDays >= 7 ? 1.25 : (streakDays >= 3 ? 1.10 : 1.0);
+        String streakBanner = streakDays >= 7
+                ? "UNSTOPPABLE! (" + streakDays + " Gunluk Seri - 1.25x Bonus Aktif)"
+                : (streakDays >= 3
+                ? "ON FIRE! (" + streakDays + " Gunluk Seri - 1.10x Bonus Aktif)"
+                : streakDays + " Gunluk Seri (3 Gune ulas, 1.10x carpan kazan!)");
+
         return DashboardResponse.builder()
                 .userFullName(user.getFirstName() + " " + user.getLastName())
                 .totalWorkoutSessions(workoutLogs.size())
@@ -91,7 +103,33 @@ public class DashboardService {
                 .dailyAverageProteinGrams(avgProtein)
                 .dailyAverageCarbsGrams(avgCarbs)
                 .dailyAverageFatGrams(avgFat)
+                .currentStreakDays(streakDays)
+                .streakMultiplier(multiplier)
+                .streakStatusBanner(streakBanner)
                 .build();
+    }
+
+    private int calculateActiveStreakDays(List<WorkoutLog> workouts, List<NutritionLog> nutritions) {
+        Set<LocalDate> activeDates = new HashSet<>();
+        workouts.forEach(w -> {
+            if (w.getWorkoutDate() != null) activeDates.add(w.getWorkoutDate().toLocalDate());
+        });
+        nutritions.forEach(n -> {
+            if (n.getLogDate() != null) activeDates.add(n.getLogDate());
+        });
+
+        int streak = 0;
+        LocalDate checkDate = LocalDate.now();
+
+        if (!activeDates.contains(checkDate)) {
+            checkDate = checkDate.minusDays(1);
+        }
+
+        while (activeDates.contains(checkDate)) {
+            streak++;
+            checkDate = checkDate.minusDays(1);
+        }
+        return streak;
     }
 
     private double roundToTwoDecimals(double value) {

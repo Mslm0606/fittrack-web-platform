@@ -8,6 +8,7 @@ import com.fittrack.backend.repository.WorkoutLogRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +68,33 @@ public class GamificationService {
         String nextRank = determineNextRank(totalLevel);
         int levelsNeeded = calculateLevelsToNextRank(totalLevel);
 
+        // Kas Dengesi ve Simetri Skoru Hesabi
+        int maxMuscleLvl = Collections.max(muscleLevels.values());
+        int minMuscleLvl = Collections.min(muscleLevels.values());
+        String weakestMuscle = muscleLevels.entrySet().stream()
+                .min(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey)
+                .orElse("Legs");
+
+        int symmetryPct;
+        String physiqueTitle;
+
+        if (maxMuscleLvl <= 1) {
+            symmetryPct = 100;
+            physiqueTitle = "Fresh Starter (Dengeli Baslangic)";
+        } else {
+            double ratio = (double) minMuscleLvl / maxMuscleLvl;
+            symmetryPct = (int) Math.max(20, Math.min(100, Math.round(ratio * 100)));
+
+            if (symmetryPct >= 80) {
+                physiqueTitle = "Aesthetic Symmetry (Kusursuz Oran)";
+            } else if (weakestMuscle.equalsIgnoreCase("Legs") && maxMuscleLvl - minMuscleLvl >= 3) {
+                physiqueTitle = "Top-Heavy Warning (No Skip Leg Day!)";
+            } else {
+                physiqueTitle = "Asymmetric Build (Odak Bolgesi: " + weakestMuscle + ")";
+            }
+        }
+
         return RankLevelResponse.builder()
                 .userFullName(user.getFirstName() + " " + user.getLastName())
                 .overallLevel(totalLevel)
@@ -75,6 +103,9 @@ public class GamificationService {
                 .levelsToNextRank(levelsNeeded)
                 .muscleGroupLevels(muscleLevels)
                 .muscleGroupRecentAvgVolume(muscleRecentAvgVolume)
+                .symmetryPercentage(symmetryPct)
+                .physiqueTitle(physiqueTitle)
+                .weakestMuscleGroup(weakestMuscle)
                 .build();
     }
 
